@@ -6,6 +6,7 @@ __pycache__/
 eer_monthly_exports/
 incident_full_data/
 incident_emissions/
+tmp/
 
 # Archives
 *.7z
@@ -32,3 +33,6 @@ output/eer_master_all.csv
 wget-log
 output/eer_master_all.parquet
 CLAUDE.md
+
+# Too large for GitHub (over 100 MB)
+output/incident_contaminants_scored.csv

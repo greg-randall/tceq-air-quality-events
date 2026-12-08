@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCEQ Incident Scores</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5; color: #222; margin: 0; padding: 20px;
+  }
+  h1 { color: #222; margin-bottom: 4px; }
+  .subtitle { color: #666; margin-top: 0; margin-bottom: 20px; }
+  .card {
+    background: #fff; border-radius: 10px; margin-bottom: 16px;
+    padding: 18px 20px; border-left: 4px solid #ddd;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card:hover { border-left-color: #e94560; }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 8px; gap: 12px;
+  }
+  .card-id { color: #888; font-size: 0.82em; }
+  .card-type {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 0.78em; font-weight: 600; white-space: nowrap;
+    background: #e0e0e0; color: #333;
+  }
+  .type-EMISSIONS_EVENT { background: #e94560; color: #fff; }
+  .type-MAINTENANCE { background: #f0a500; color: #222; }
+  .type-AIR_STARTUP { background: #4caf50; color: #fff; }
+  .type-AIR_SHUTDOWN { background: #2196f3; color: #fff; }
+  .type-EXCESS_OPACITY { background: #9c27b0; color: #fff; }
+  .summary { font-size: 0.93em; line-height: 1.5; margin: 10px 0; color: #444; }
+  .bars { display: flex; gap: 12px; margin: 12px 0; }
+  .bar-group { flex: 1; min-width: 0; }
+  .bar-label {
+    font-size: 0.7em; color: #777; margin-bottom: 2px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .bar-track {
+    height: 6px; background: #e0e0e0; border-radius: 3px;
+    position: relative; margin-bottom: 2px;
+  }
+  .bar-fill { height: 6px; border-radius: 3px; position: absolute; left: 0; top: 0; }
+  .detail-toggle {
+    color: #c0392b; cursor: pointer; font-size: 0.8em; margin-top: 6px;
+    display: inline-block; user-select: none;
+  }
+  .detail {
+    display: none; margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid #ddd; font-size: 0.82em; color: #555;
+  }
+  .detail.show { display: block; }
+  .detail-grid {
+    display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px;
+    margin-bottom: 8px;
+  }
+  .detail-label { color: #888; font-size: 0.85em; text-align: right; }
+  .detail-value { word-break: break-word; }
+  .detail-section {
+    margin-top: 8px; padding-top: 6px; border-top: 1px dotted #ddd;
+  }
+  .detail-section-title { color: #c47f00; font-weight: 600; margin-bottom: 4px; }
+  .sort-bar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .sort-btn {
+    padding: 6px 14px; border-radius: 6px; border: 1px solid #ccc;
+    background: #fff; color: #444; cursor: pointer; font-size: 0.82em;
+  }
+  .sort-btn:hover { border-color: #e94560; }
+  .sort-btn.active { background: #e94560; border-color: #e94560; color: #fff; }
+</style>
+</head>
+<body>
+<h1>TCEQ Emission Event Scores</h1>
+<p class="subtitle" id="count"></p>
+<p style="color:#888;font-size:0.82em;margin-top:-12px;margin-bottom:16px">
+  All scores 1–10, <b style="color:#50cd5a">low = good</b>, <b style="color:#e73232">high = bad</b>.
+  Preventable? — was this avoidable? &nbsp;|&nbsp;
+  Vague? — how evasive is the explanation? &nbsp;|&nbsp;
+  No fix? — how weak is the corrective action?
+</p>
+<div style="margin-bottom:6px">
+  <span style="font-size:0.78em;color:#888;margin-right:6px">Presets:</span>
+  <button class="sort-btn active" onclick="setPreset(33,33,33,this)">Equal</button>
+  <button class="sort-btn" onclick="setPreset(100,0,0,this)">Preventable only</button>
+  <button class="sort-btn" onclick="setPreset(0,100,0,this)">Vague only</button>
+  <button class="sort-btn" onclick="setPreset(0,0,100,this)">No fix only</button>
+</div>
+<div class="sort-bar" style="align-items:center">
+  <span style="color:#666;font-size:0.82em;margin-right:4px">Weights:</span>
+  <span style="font-size:0.82em;color:#888">Preventable</span>
+  <input type="number" id="wp" value="33" min="0" max="100" onchange="reweight()"
+   style="width:48px;padding:4px;border:1px solid #ccc;border-radius:4px;text-align:center;font-size:0.82em">%
+  <span style="font-size:0.82em;color:#888">Vague</span>
+  <input type="number" id="wc" value="33" min="0" max="100" onchange="reweight()"
+   style="width:48px;padding:4px;border:1px solid #ccc;border-radius:4px;text-align:center;font-size:0.82em">%
+  <span style="font-size:0.82em;color:#888">No fix</span>
+  <input type="number" id="wa" value="33" min="0" max="100" onchange="reweight()"
+   style="width:48px;padding:4px;border:1px solid #ccc;border-radius:4px;text-align:center;font-size:0.82em">%
+  <span style="color:#ccc;margin:0 6px">|</span>
+  <button class="sort-btn" id="revBtn" onclick="toggleReverse()" title="Reverse sort order">↑↓</button>
+</div>
+<p id="sortExplain" style="color:#666;font-size:0.82em;margin-top:8px;margin-bottom:8px"></p>
+<div id="cards"></div>
+<script>
+var DATA = [{"id": "13981", "summary": "Chevron Phillips Chemical Company LP restarted Polyethylene Unit PEU 1792 in Harris County after planned maintenance, and the startup lasted 97 hours and 30 minutes. The unit flared waste gas as processes returned to service, but the report gave no contaminant amounts. The company said it would complete the startup in an orderly manner to minimize waste gas and send all waste gas to the flare for combustion and control, but it did not identify any additional corrective action.", "p": 8, "c": 7, "ca": 9, "event_type": "AIR STARTUP", "duration": "97 hours, 30 minutes", "owner": "CHEVRON PHILLIPS CHEMICAL COMPANY LP", "county": "HARRIS", "cause": "Polyethylene Unit PEU 1792 plans to restart the unit after completing planned maintenance work.  Emissions associated with shutdown of the unit were submitted as a separate emission event.  Restart of the unit will result in some flaring of waste gas as processes are returned to service.", "actions": "The startup will be completed in an orderly manner in order to minimize the waste gas.  All waste gas will be vented to the flare for combustion and control.", "basis": "Permit:  2462C\nBasis:  Engineering Calculations\n\n\nNote:\nNitrogen Oxide (95% Thermal NOx from flare)\nNitrogen Dioxide (5% Thermal NOx from Flare)\nCarbon Monoxide (CO from flare)", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/19/2003", "facility": "CHEVRON PHILLIPS CHEMICAL CEDAR BAYOU PLANT", "location": "9500 INTERSTATE 10 E; BAYTOWN, TX 77521", "event_start": "02/01/2003 11:00 AM", "event_end": "02/05/2003 12:30 PM", "notification_date": "01/09/2003 10:53 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15049", "summary": "ConocoPhillips Company planned a precipitator switch at Unit 40 in Hutchinson County that lasted 1 minute and recorded 4% opacity. The report said catalyst had dislodged in past switching operations and could have caused a short high-opacity period, but it also said no high-opacity periods occurred during this maintenance and the event was not reportable. The operator said it used valve purges to reduce caking and switched slowly to reduce process upsets.", "p": 1, "c": 5, "ca": 8, "event_type": "MAINTENANCE", "duration": "0 hours, 1 minutes", "owner": "CONOCOPHILLIPS COMPANY", "county": "HUTCHINSON", "cause": "Unit 40 is scheduled to switch precipitators starting approximately Wednesday morning.  The switch is expected to complete on Wednesday, but if difficulties occur, the switch may be later in the week.In the past we have seen that catalyst may dislodge from piping and dead legs during the switching.  Should this happen, there may be a period of high opacity from the stack.  The duration would likely be short, but is not anticipated to last more than an hour.Follow-up: Unit 40 switched precipitators on Saturday night 2/1/03. There were no high opacity periods during the maintenance. The event is not reportable. The start and end dates were changed to Saturday, 2/1/03.", "actions": "There are purges around the valves to reduce the likelyhood of catalyst being caked around valves. The switching will be done slowly to reduce the possibility of process upsets.", "basis": "The basis for estimating emissions is from past experience. The opacity will be measured using the opacity monitor.", "status": "CLOSED", "report_type": "FINAL", "report_date": "09/18/2003", "facility": "BORGER REFINERY", "location": "APPROXIMATELY 2 MILES NE OF THE CITY OF BORGER ON STATE HWY SPUR 119 N", "event_start": "02/01/2003 10:00 PM", "event_end": "02/01/2003 10:01 PM", "notification_date": "01/27/2003 04:53 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 01 - AMARILLOLEPC", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["4 % OPACITY Opacity"]}, {"id": "15266", "summary": "Occidental Permian Ltd. released 364 pounds of nitrogen oxides during a 41-hour, 34-minute emissions event in Yoakum County. The company lost two of its three 10,000-horsepower refrigeration compressors when load share valve PV310B closed inadvertently, and the resulting plant flow swing forced the nitrogen rejection unit to shut down. The report said the company called out all available personnel to stabilize the plant and bring it back online, but it did not say what change would prevent a repeat.", "p": 6, "c": 4, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "41 hours, 34 minutes", "owner": "OCCIDENTAL PERMIAN LTD", "county": "YOAKUM", "cause": "Lost two of three 10,000 horsepower refrigeration compressors due to load share valve PV310B closing inadvertantly. Due to the major swing in the plant flows the Nitrogen Rejection Unit was also shut down.", "actions": "Called out all available personnel to stabilize the plant and put it back on line. The Nitrogen Rejection Unit had to be put into a warm up/cool down mode due to the period of time that it was down.", "basis": "Emissions Calculations:\n\n*Nox and CO from factors from TCEQ RG 109 page 16\n*H2S and VOC use material balance and assume 98% destruction efficiency in flare\n*SO2 uses material balance converting 98% of H2S to SO2 in flare\n*The label VOC represents non-methane and non-ethane natural gas\n*95% of Nox is reported as NO and 5% is reported as NO2 per TCEQ guidance from regions", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/18/2003", "facility": "DENVER UNIT CO2 RECOVERY PLANT", "location": "FROM INTX OF SH 214 & FM RD 1939 N OF DENVER CITY DRIVE N ON SH 214 FOR 0.3 MI TURN R INTO PLANT", "event_start": "02/01/2003 11:44 AM", "event_end": "02/03/2003 05:18 AM", "notification_date": "02/02/2003 05:35 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["364 POUNDS Nitrogen oxide"]}, {"id": "15238", "summary": "Formosa Plastics Corporation Texas released 96.3 pounds of vinyl chloride in Calhoun County over 6 hours and 25 minutes after a sample at 10:00 a.m. showed a loss of 834.6 ppb of vinyl chloride and workers found a tube leak in exchanger VE 508-A. The company isolated VE 508-A at 4:25 p.m. and notified federal, state, and local agencies. The report identified the leaking exchanger but did not explain why the tube failed or give any specific prevention step beyond isolation.", "p": 6, "c": 4, "ca": 6, "event_type": "EMISSIONS EVENT", "duration": "6 hours, 25 minutes", "owner": "FORMOSA PLASTICS CORPORATION TEXAS", "county": "CALHOUN", "cause": "On February 01, 2003, VW - CO1 10:00 hours sample was showing a loss of 834.6 ppb of VCM. Exchangers were sampled and found VE 508 - A leaking (tube leak).", "actions": "VE 508 - A was isolated at 16:25 hours. Notified Federal, State and Local Agencies.", "basis": "Emission calculations based on engineering calculations per Standard Operating Procedures,  VCM.", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/28/2003", "facility": "FORMOSA POINT COMFORT PLANT", "location": "201 FORMOSA DR; POINT COMFORT, TX 77978", "event_start": "02/01/2003 10:00 AM", "event_end": "02/01/2003 04:25 PM", "notification_date": "02/01/2003 09:30 PM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["96.33 POUNDS VCM"]}, {"id": "14330", "summary": "Solvay Polymers Inc. shut down the Ethylene Recovery Unit in Harris County for 251 hours and 59 minutes to overhaul compressors C602 and C603, and sent all materials normally recovered directly to the flare. The report gave no contaminant quantities, only an estimate that the flare would combust the total emissions over a seven-day period and would stay within permitted hourly limits. It said work would be scheduled and planned well in advance to minimize downtime and emissions, but it gave no specific corrective fix beyond the planned shutdown itself.", "p": 8, "c": 6, "ca": 8, "event_type": "MAINTENANCE", "duration": "251 hours, 59 minutes", "owner": "SOLVAY POLYMERS INC", "county": "HARRIS", "cause": "On February 1, 2003, we will be shutting down the Ethylene Recovery Unit in order to overhaul two compressors, C602 & C603.  In doing so, all materials normally recovered will be sent directly to the flare.  The emissions represented above are estimated totals after combustion through the flare over a 7-day period.  During this period, we do not expect to exceed our permitted hourly limit for any of the stated pollutants above.", "actions": "Work will be scheduled and planned well in advance to minimize down time and emissions.", "basis": "TCEQ Air Permit Number 49823.\nEmissions were estimated.", "status": "CLOSED", "report_type": "FINAL", "report_date": "03/06/2003", "facility": "INEOS POLYETHYLENE NORTH AMERICA LA PORTE PLANT", "location": "1230 INDEPENDENCE PKWY S; LA PORTE, TX 77571", "event_start": "02/01/2003 12:00 PM", "event_end": "02/11/2003 11:59 PM", "notification_date": "01/16/2003 09:49 AM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 12 - HOUSTON", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15016", "summary": "ConocoPhillips Company recorded 63% opacity at its Unit 29 CO Boiler Stack in Hutchinson County during an 11-minute event on February 1, 2003. The report said the boiler was down for maintenance and that Unit 29 regenerator gas went to the bypass stack without emissions monitor coverage, with emissions estimated from conditions before bypassing. The company said it would run the Unit 29 fluid catalytic cracking unit in full burn to reduce emissions, but it did not identify a concrete fix for the high-opacity period.", "p": 3, "c": 5, "ca": 8, "event_type": "MAINTENANCE", "duration": "0 hours, 11 minutes", "owner": "CONOCOPHILLIPS COMPANY", "county": "HUTCHINSON", "cause": "Unit 29 Co Boiler is scheduled for maintenance from approximately 1/26/03 until 02/02/03.  During the maintenance the boiler will be shutdown.  Unit 29 FCCU will be run in full burn (with excess O2) to minimize emissions.  During the maintenance the Unit 29 regenerator gasses will go out the bypass stack and will not be monitored by the CEMS.  The emissions will be estimated based upon conditions prior to bypassing.\nThere maybe periods of high opacity during shutdown and startup of the boiler.  The emissions limit is 20% and the emission is reportable if the opacity is above 35%.Follow-up- 2/3/03: There was high opacity from U29 CO Boiler Stack from 1:33 a.m. until 1:44 a.m. on 2/1/03. The peak reading was 63%. The start and end dates and times were changed to reflect the high opacity period.The opacity monitor recorded high opacity from 12:21 a.m. on 1/27/03. The boiler was down during that time period and therefore the reading show only residual dust in the stack. There was no actual high opacity released from the stack during the downtime.", "actions": "Unit 29 Fluid Catalytic Cracking Unit will be run full burn to reduce emissions.  Full burn combusts CO into CO2 and also combusts ammonia.", "basis": "The opacity will be measured using the opacity monitor.", "status": "CLOSED", "report_type": "FINAL", "report_date": "09/18/2003", "facility": "BORGER REFINERY", "location": "APPROXIMATELY 2 MILES NE OF THE CITY OF BORGER ON STATE HWY SPUR 119 N", "event_start": "02/01/2003 01:33 AM", "event_end": "02/01/2003 01:44 AM", "notification_date": "01/17/2003 04:19 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 01 - AMARILLOLEPC", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["63 % OPACITY Opacity"]}, {"id": "14399", "summary": "Chevron Phillips Chemical Company LP started up a cyclohexane unit in Jefferson County after shutdown of the 1544 ethylene and air products pipeline cut off hydrogen for 107 hours and 49 minutes. The report said there were no emissions from the shutdown itself and gave no contaminant quantities for the startup release. The unit routed emissions to Flare 15 during the startup, but the report did not describe any additional controls beyond following procedure.", "p": 3, "c": 7, "ca": 7, "event_type": "AIR SHUTDOWN", "duration": "107 hours, 49 minutes", "owner": "CHEVRON PHILLIPS CHEMICAL COMPANY LP", "county": "JEFFERSON", "cause": "Due to the shutdown of 1544 ethylene and air products pipeline the cyclohexane will shutdown due to loss of hydrogen.\n\nFinal Report: Due to the shutdown of 1544 ethylene and air products pipeline the cyclohexane will shutdown due to loss of hydrogen. There were no emissions related to shutdown. The emissions listed above are related to startup only.", "actions": "The unit will be brought up by procedure and the emissions will be routed to # 15 flare that has 99.9 % destruction efficiency.\n\nFinal Report: The unit was started up by procedure and the emissions were routed to #15 Flare (Premcor Refinery's Flare) that has 99% destruction efficiency.", "basis": "Final Report basis: \"The calculation sheet is attached to this report.\" The investigator confirmed that emissions calculation sheet is attached to the final report.", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/12/2003", "facility": "CHEVRON PHILLIPS CHEMICAL SOUTHEAST TEXAS CHEMICAL COMPLEX - PORT ARTHUR PLANT", "location": "2001 S GULFWAY DR; PORT ARTHUR, TX 77640", "event_start": "02/01/2003 06:00 AM", "event_end": "02/05/2003 05:49 PM", "notification_date": "01/16/2003 01:29 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 10 - BEAUMONT", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15291", "summary": "Texas Genco LP had a four-minute air startup event in Fort Bend County during unit startup. The report did not list any contaminant release or amount. It said the company put the baghouse in service as soon as possible, but it gave no further detail on the cause or any additional corrective step.", "p": 2, "c": 7, "ca": 8, "event_type": "AIR STARTUP", "duration": "0 hours, 4 minutes", "owner": "TEXAS GENCO LP", "county": "FORT BEND", "cause": "Unit startup.", "actions": "Put baghouse in service as soon as possible.", "basis": "", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/04/2003", "facility": "WA PARISH ELECTRIC GENERATING STATION", "location": "2500 Y U Jones Rd", "event_start": "02/01/2003 11:48 PM", "event_end": "02/01/2003 11:52 PM", "notification_date": "02/01/2003 03:40 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15283", "summary": "TEXAS GENCO LP had a one-hour, four-minute air startup event in Fort Bend County that the report attributed to unit startup. The report did not identify any contaminant releases or provide any released quantities. It said the company put the baghouse in service as soon as possible, but it did not explain what specifically caused the emissions or describe a longer-term fix.", "p": 2, "c": 7, "ca": 8, "event_type": "AIR STARTUP", "duration": "1 hours, 4 minutes", "owner": "TEXAS GENCO LP", "county": "FORT BEND", "cause": "Unit startup.", "actions": "Put baghouse in service as soon as possible.", "basis": "", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/04/2003", "facility": "WA PARISH ELECTRIC GENERATING STATION", "location": "2500 Y U Jones Rd", "event_start": "02/01/2003 08:18 PM", "event_end": "02/01/2003 09:22 PM", "notification_date": "02/02/2003 12:57 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15318", "summary": "TXI Operations LP had a six-minute emissions event in Comal County after a plugged coal mill feed chute released a shot of coal into the calciner of the preheat tower. The surge cut oxygen levels, drove carbon monoxide up, and shut down the precipitator fields, but the report gave no contaminant amount. Operators adjusted draft and fuel until carbon monoxide fell and the precipitator fields and opacity stabilized.", "p": 7, "c": 5, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 6 minutes", "owner": "TXI OPERATIONS LP", "county": "COMAL", "cause": "Coal mill feed chute was plugged.  When the feed chute was unplugged a shot of coal was fed to the calciner of the preheat tower.  this caused the oxygen  levels to drop and the co to rised cauing the precipitator fields to shutdown.", "actions": "Draft and fuels were adjusted, when the CO levels dropped the precipitator fields and the opacity levels were stablized.", "basis": "", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/04/2003", "facility": "HUNTER FACILITY", "location": "7781 FM 1102; NEW BRAUNFELS, TX 78132", "event_start": "02/01/2003 08:13 AM", "event_end": "02/01/2003 08:19 AM", "notification_date": "02/01/2003 02:24 PM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15270", "summary": "EOTT Energy Liquids LP recorded a 15-minute emissions event in Harris County after boiler 15H-101B went down when its ignitor would not light the main burner. The 600-pound steam header pressure dropped below 30 pounds and the flare smoked, releasing 0.7 pounds of carbon monoxide, 0.33 pounds of isobutane, 0.3 pounds of hydrogen, 0.04 pounds of normal butane, 0.02 pounds of propane, and 15 percent opacity. The operator said it could not switch to Boiler A because that boiler was already down for maintenance during the plant outage. Workers raised the flare knock-out seal drum level, blocked in vessels venting to the flare, called instrument and electrical staff, and repaired the ignitor so Boiler B could restart.", "p": 6, "c": 4, "ca": 5, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 15 minutes", "owner": "EOTT ENERGY LIQUIDS LP", "county": "HARRIS", "cause": "15H-101B Boiler went down on No Flame.  Would not start due to Ignitor problem not able to lite main Burner.  The 600 lb steam header pressure dropped below 30 lbs causing Flare to Smoke.  Could not switch to Boiler A because Boiler A was down for maintenance during plant outage.", "actions": "Raised Flare Knock Out Seal Drum Level from 50% to 75%.  Blocked in all Vessels venting to flare.  Called I/E for Boiler problem.  Oleflex closed Waste Heat Boiler Steam Drum Vent adding low pressure steam to header.\n\nI/E Repaired Boiler Ignitor and started up B-Boiler.  Lining up A-boiler to test start and repair if needed if B-Boiler goes down again.", "basis": "Visible Emissions : ObservationFlare Emissions: hydrocarbon emissions= 98% DRE mass of hydrocarbon venting to the flareThermal NOx and CO = hydrocarbon fuel values (Btu/lb)* NOx & CO emission factors (lb NOx/Btu & lb CO/Btu)", "status": "CLOSED", "report_type": "FINAL", "report_date": "09/24/2003", "facility": "MORGANS POINT COMPLEX", "location": "1200 N BROADWAY ST, LA PORTE, TX", "event_start": "02/01/2003 10:00 AM", "event_end": "02/01/2003 10:15 AM", "notification_date": "02/01/2003 01:01 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 12 - HOUSTON", "publication_status": "VERIFIED BY A CUSTOMER", "contaminants": ["0.04 POUNDS Butane, N-", "0.7 POUNDS Carbon Monoxide", "0.3 POUNDS Hydrogen", "0.33 POUNDS Isobutane", "0.02 POUNDS Propane", "15 % OPACITY Visible Emissions"]}, {"id": "15302", "summary": "The Dow Chemical Company released 250 pounds of epichlorohydrin at its Brazoria County plant during a 25-minute emissions event while it took R-203A out of service for maintenance. The report said workers heated the vessel to 70 C through R-203A's external heat exchanger, but the recycle flow reached 100 C, boiled, and relieved through the vessel's pressure-relief device. The operator blocked heat to the exchanger, applied cooling, and added water to R-203A to lower the temperature.", "p": 6, "c": 3, "ca": 7, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 25 minutes", "owner": "THE DOW CHEMICAL COMPANY", "county": "BRAZORIA", "cause": "R-203A was being taken out of service for maintenance. The procedure for clearing R-203A called for heating the vessel to 70 C using the external heat exchanger of R-203A.  The temperature of the recycle flow through the external heat exchanger reached 100 C initiating boiling in the recycle flow.  The boiling vapor relieved through R-203A relief device.", "actions": "Heating to the external heat exchanger was blocked and cooling was applied.  Water was introduced into R-203A to further help reduce R-203A temperature.", "basis": "Permit:  2432\nBasis:  Based on engineering principles.", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/19/2003", "facility": "DOW TEXAS OPERATIONS FREEPORT", "location": "2301 N BRAZOSPORT BLVD; FREEPORT, TX 77541", "event_start": "02/01/2003 10:23 AM", "event_end": "02/01/2003 10:48 AM", "notification_date": "02/02/2003 09:45 AM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 12 - HOUSTON", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["250 POUNDS Epichlorohydrin"]}, {"id": "15321", "summary": "TXI Operations LP had a six-minute emissions event in Comal County when Coal Mill A's calciner rotary failed and could not be restarted. The shutdown made the calciner's gas flow and temperatures unstable and raised opacity, but the report gave no contaminant quantity. Workers adjusted draft and fuel settings to control opacity and later fixed and restarted the calciner rotary feeder.", "p": 5, "c": 4, "ca": 5, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 6 minutes", "owner": "TXI OPERATIONS LP", "county": "COMAL", "cause": "Coal mill A calciner rotary failed and could not be restarted.  This caused the calciner to be shutdown and the gas flows and temperatures to become unstable causing the opacity to rise.", "actions": "Draft and fuels were adjusted to control opacity.  Calciner rotary feeder was fixed and restarted.", "basis": "", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/04/2003", "facility": "HUNTER FACILITY", "location": "7781 FM 1102; NEW BRAUNFELS, TX 78132", "event_start": "02/01/2003 11:07 AM", "event_end": "02/01/2003 11:13 AM", "notification_date": "02/01/2003 04:11 PM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15296", "summary": "Solvay Polymers Inc. reported a 252-hour emissions event in Harris County that it initially said involved 50 pounds per hour of ethylene from ERU1 during a scheduled shutdown. The company later said a gas chromatograph measurement error distorted the flare readings after propane compressor de-inventorying sent a much larger propane concentration to the flare system than normal, causing propylene to read falsely low and inflating the calculated mass flow for all constituents. It said the previously reported values were incorrect and that readings before and after the propane spikes stayed within the permit limit of 166.64 pounds per hour, but it did not describe any physical repair or other preventive fix.", "p": 4, "c": 5, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "252 hours, 0 minutes", "owner": "SOLVAY POLYMERS INC", "county": "HARRIS", "cause": "During our annual scheduled shut down of ERU1 we experienced what was originally thought to be unusually high flare values for all pollutants being measured.  As a result we thought we exceeded our hourly permit limit for ethylene.  After conducting an investigation, we discovered that the values previously reported were incorrect due to a Gas Chromatograph (GC) measurement error.  During the de-inventorying of the propane compressor in preparation for scheduled maintenance on our ERU1, a  much larger concentration of propane was being sent to the flare system than normal. During this process the higher amounts of Propane confused the GC.  THe GC falsely read propylene as propane; thus, making it appear that the propylene concentration was much lower than it actually was.  Propylene is used to measure flow through the flare system.  Since it is not found in our process, a known flow rate of propylene is injected into the total flow to the flare which allows us to calculate the volumes of all constituents.  The decreased propylene value artificially increased the total flow to the flare thus falsely increasing each constituents total mass flow.  Based upon readings just before and just after the propane spikes, all values are well within our permit allowable of 166.64 lbs. per hour.", "actions": "", "basis": "Permit #49823\nBasis: Flow rates", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/18/2003", "facility": "INEOS POLYETHYLENE NORTH AMERICA LA PORTE PLANT", "location": "1230 INDEPENDENCE PKWY S; LA PORTE, TX 77571", "event_start": "02/01/2003 12:00 PM", "event_end": "02/12/2003 12:00 AM", "notification_date": "02/02/2003 02:07 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 12 - HOUSTON", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["50 LBS/HR Ethylene (gaseous)"]}, {"id": "15324", "summary": "TXI Operations LP had a six-minute emissions event in Comal County after the kiln shut down because materials blocked Stage 1 North and South cyclones in the preheat tower. As the unit came down, gases and temperatures became unstable and opacity rose, but the report gave no contaminant amount. Operators reduced draft and fuel to minimum, adjusted water to Gas Conditioning Tower No. 8, cleared the blockage, and restarted the kiln.", "p": 6, "c": 6, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 6 minutes", "owner": "TXI OPERATIONS LP", "county": "COMAL", "cause": "The kiln was shutdown due to materials blocking in Stage 1 North and South Cyclones fo the preheat Tower.  While shutting down the gases and temperatures became unstable causing the opacity to rise.", "actions": "Draft and fuels were reduced to minimum and water was adjusted to # 8 Gas Conditioning Tower to control opacity.  Materials blockage was cleared and the kiln was restarted.", "basis": "", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/04/2003", "facility": "HUNTER FACILITY", "location": "7781 FM 1102; NEW BRAUNFELS, TX 78132", "event_start": "02/01/2003 11:43 AM", "event_end": "02/01/2003 11:49 AM", "notification_date": "02/01/2003 04:31 PM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15840", "summary": "ARKEMA INC had a 39-minute emissions event in Harris County after a hydrogen sulfide compressor malfunctioned because of a voltage drop from the power supplier. The plant vented through the flare to minimize emissions and then shut down. The report gave no contaminant quantities.", "p": 4, "c": 5, "ca": 9, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 39 minutes", "owner": "ARKEMA INC", "county": "HARRIS", "cause": "Hydrogen sulfide compressor malfunction due to voltage drop from power supplier.", "actions": "Vented through the flare to minimize emissions and then plant shutdown.", "basis": "Basis:  Calculation used to estimate emissions.", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/13/2003", "facility": "ARKEMA HOUSTON PLANT", "location": "2231 HADEN RD; HOUSTON, TX 77015", "event_start": "02/01/2003 10:45 AM", "event_end": "02/01/2003 11:24 AM", "notification_date": "02/03/2003 03:03 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 12 - HOUSTON", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15588", "summary": "Chevron Phillips Chemical Company LP reported a maintenance-related release of about 10 barrels of wastewater and oil to a surface drain and then into a wastewater sump in Jefferson County over 1 hour and 45 minutes. The company said a plumber's plug came out of a line being prepared for welding a flange onto a pipeline, which contributed to the release. The report said responders contained and secured the material and that no injuries occurred, but it gave no specific contaminant breakdown or concrete prevention step.", "p": 6, "c": 4, "ca": 6, "event_type": "MAINTENANCE", "duration": "1 hours, 45 minutes", "owner": "CHEVRON PHILLIPS CHEMICAL COMPANY LP", "county": "JEFFERSON", "cause": "Chem-Tel report # 5793 was generated as per state notification from Chevron Phillips reporting the release of approximately 10 bbls. of wastewater/oil to surface drain to a wastewater sump due to a plumbers plug which was in line for welding a flange onto a pipeline; came out contributing to the release. No injuries were reported as a result of this release.", "actions": "The release was contained and secured. TCEQ-R10 did not respond on scene for emergency response action.", "basis": "N.R.C. report # 635669 indicated the affected medium is land/concrete.", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/10/2003", "facility": "CHEVRON PHILLIPS CHEMICAL SOUTHEAST TEXAS CHEMICAL COMPLEX - PORT ARTHUR PLANT", "location": "2001 S GULFWAY DR; PORT ARTHUR, TX 77640", "event_start": "02/01/2003 09:15 AM", "event_end": "02/01/2003 11:00 AM", "notification_date": "02/01/2003 11:00 AM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 10 - BEAUMONT", "publication_status": "VERIFIED BY A CUSTOMER", "contaminants": []}, {"id": "17401", "summary": "TXU Generation Company LP shut down a unit at its Rusk County operation for 11 hours to repair a boiler tube leak. The report did not name any released contaminant or give a release quantity. It said the company expedited the shutdown and kept abatement systems running as long as temperatures allowed, but it gave no detailed repair plan beyond restarting the unit after repairs.", "p": 5, "c": 6, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "11 hours, 0 minutes", "owner": "TXU GENERATION COMPANY LP", "county": "RUSK", "cause": "Unit was shutdown in order to repair a boiler tube leak.  Unit will be restarted following repairs.", "actions": "Unit shutdown was expedited and abatement systems were kept in service as long as temperatures would allow.", "basis": "Unit shutdown was expedited.", "status": "CLOSED", "report_type": "FINAL", "report_date": "03/18/2003", "facility": "MARTIN LAKE STEAM ELECTRIC STATION", "location": "8850 FM 2658 N TATUM TX", "event_start": "02/01/2003 01:12 PM", "event_end": "02/02/2003 12:12 AM", "notification_date": "02/03/2003 11:28 AM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 05 - TYLER", "publication_status": "VERIFIED BY A CUSTOMER", "contaminants": []}, {"id": "15195", "summary": "BPU Reynolds Inc. had an 18-minute emissions event in San Patricio County after the drive motor v-belts on a discharge shaker screen failed and the screen stopped running, causing kiln product to spill to the ground. The company shut down the kiln, turned off feed and fire, and let the electrostatic precipitator drop offline under interlocks when the fire went out to protect employees and equipment. The report said the damper moved to minimum position for cooling air, the unit restarted after the purge cycle and safety interlocks cleared, and the event released 18 pounds of alumina and recorded 52% opacity.", "p": 5, "c": 4, "ca": 6, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 18 minutes", "owner": "BPU REYNOLDS INC", "county": "SAN PATRICIO", "cause": "Discharge shaker screen drive motor v-belts failed leaving screen not running. Product from kiln would not convey past the screen - spilling to ground. Shut down kiln to stop spillage. Shut off feed and fire. ESP dust collector dropped off line per interlocks on loss of fire to protect employees and equipment.", "actions": "Damper closed to minimum position to support cooling air for kiln. Fire out. Feed off unit. Minimum airflow to minimize emissions to atmosphere and still protect equipment. ESP restarted as soon as purge cylce completed and interlocks satisfied as to safe condition to do so.", "basis": "Emission calculations based on 1# per minute at minimum airflow and feed and fire out of unit.", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/03/2003", "facility": "CORPUS CHRISTI ALUMINA", "location": "4633 HIGHWAY 361 E; GREGORY, TX 78469", "event_start": "02/02/2003 03:23 AM", "event_end": "02/02/2003 03:41 AM", "notification_date": "02/02/2003 09:10 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "VERIFIED BY A CUSTOMER", "contaminants": ["18 POUNDS Alumina", "52 % OPACITY Opacity"]}, {"id": "17073", "summary": "Energy Future Competitive Holdings Company shut down a unit in Titus County for 9 hours to repair a tube leak in the economizer section of the boiler. The report did not list any contaminant amounts released. It said the shutdown was expedited and abatement systems stayed in service as long as temperatures allowed, but it gave no detailed root cause or specific prevention step beyond restarting after repairs.", "p": 5, "c": 4, "ca": 6, "event_type": "EMISSIONS EVENT", "duration": "9 hours, 0 minutes", "owner": "ENERGY FUTURE COMPETITIVE HOLDINGS COMPANY", "county": "TITUS", "cause": "Unit was shutdown in order to repair a tube leak in the economizer section of the boiler.  Unit will be restarted following repairs.", "actions": "Unit shutdown was expedited and abatement systems were kept in service as long as temperatures would allow.", "basis": "", "status": "CLOSED", "report_type": "FINAL", "report_date": "03/11/2003", "facility": "MONTICELLO STEAM ELECTRIC STATION", "location": "8MI SW OF MT PLEASANT ON FM 127", "event_start": "02/01/2003 04:45 PM", "event_end": "02/02/2003 01:45 AM", "notification_date": "02/01/2003 07:00 PM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 05 - TYLER", "publication_status": "VERIFIED BY A CUSTOMER", "contaminants": []}, {"id": "15231", "summary": "BPU Reynolds Inc. had an eight-hour, 27-minute emissions event in San Patricio County that released 249 pounds of alumina and recorded 95 percent opacity. The company said a discharge shaker screen drive motor failed while it took the kiln down for maintenance, then flameouts, purge cycles, dust emissions, and an electrostatic precipitator trip on flame-loss safety interlocks followed as it relit and cooled the refractory. The report said operators cut the induced draft fan to minimum airflow to reduce emissions, but it did not describe a concrete repair or prevention step beyond that response.", "p": 7, "c": 4, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "8 hours, 27 minutes", "owner": "BPU REYNOLDS INC", "county": "SAN PATRICIO", "cause": "Taking kiln down for maintenance after failure of discharge shaker screen drive motor. Had to relight and run for several hours to cool down refractory and then empty out unit. Couldn't keep fire in unit - had several flameouts resulting in purge cycles and dust emissions. On final shutdown of burner, another excursion as ESP tripped on flame loss safety interlocks.", "actions": "On loss of ESP collector, induced draft fan cut back to minimum airflow to minimize airflow thru unit and minimize emissions.", "basis": "Emission calculations based on minimal airflow and feed off unit....1# per minute except purge immediately after feed and flame shutdown - used 2# per minute during this 35 minute period.", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/03/2003", "facility": "CORPUS CHRISTI ALUMINA", "location": "4633 HIGHWAY 361 E; GREGORY, TX 78469", "event_start": "02/02/2003 10:42 AM", "event_end": "02/02/2003 07:09 PM", "notification_date": "02/03/2003 01:58 PM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["249 POUNDS Alumina", "95 % OPACITY Opacity"]}, {"id": "15753", "summary": "Reliant Energy Incorporated had a two-hour emissions event in Limestone County during a scheduled shutdown of Unit 2 for a planned inspection outage. The report said crews were making boiler and turbine repairs, air pre-heater work, precipitator repairs, desulfurization equipment repairs, and cleaning the cooling tower fill, but it listed no contaminant data. The company said all pollution control equipment would return to service at unit restart around March 14, but it did not identify any specific release or give a concrete fix beyond that restart plan.", "p": 3, "c": 6, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "2 hours, 0 minutes", "owner": "RELIANT ENERGY INCORPORATED", "county": "LIMESTONE", "cause": "UNIT 2 WAS SHUTDOWN AS SCHEDULED FOR THE PLANNED INSPECTION OUTAGE.  MISC. BOILER AND TURBINE REPAIRS ARE BEING MADE AS WELL AS AIR PRE-HEATER WORK AND MISC. REPAIRS BEING MADE TO THE PRECIPITATOR AND FGD EQUIPMENT.  THE COOLING TOWER FILL IS BEING CLEANED AS WELL.  THE OUTAGE IS CHEDULED TO LAST SIX WEEKS, WITH MAINTENACE RELEASE TO PERATIONS FOR UNIT RESTART AROUND MARCH 14TH.", "actions": "AT UNIT RESTART ALL POLLUTION CONTROL EQUIPMENT WILL BE PLACED IN SERVICE WHEN PROPER OPERATING CONDITIONS ARE MET.", "basis": "CONTINUOUS OPACITY MONITOR", "status": "CLOSED", "report_type": "FINAL", "report_date": "02/12/2003", "facility": "LIMESTONE ELECTRIC GENERATING STATION", "location": "APPROXIMATELY 9 MILES NORTH OF JEWETT TEXAS ON FM 39", "event_start": "02/01/2003 08:36 AM", "event_end": "02/01/2003 10:36 AM", "notification_date": "02/11/2003 11:08 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}, {"id": "15420", "summary": "Air Products and Chemicals Inc. had a 5-hour, 55-minute emissions event in Harris County during startup after a scheduled maintenance outage. The startup ran longer than expected and exceeded the permit limit and reportable quantity for nitrogen dioxide, releasing 405.8 pounds of carbon monoxide, 135.7 pounds of nitrogen dioxide, and 7.2 pounds of nitrogen oxide. The report said the company would reduce the time needed to line out the process after feedstocks were introduced, but it did not give a more specific fix or explain what extended the startup.", "p": 7, "c": 5, "ca": 8, "event_type": "EMISSIONS EVENT", "duration": "5 hours, 55 minutes", "owner": "AIR PRODUCTS AND CHEMICALS INC", "county": "HARRIS", "cause": "Startup after a scheduled maintenance outage.  Initially estimated that we were below RQ of 100 lbs of NOx.  However, due to a longer than anticipated startup, the permit limit and RQ of Nitrogen dioxide only were exceeded.See investigation report # 33919 for details of review.", "actions": "Reduce time required to line out process after feedstocks are introduced,  thus reducing flare duration.", "basis": "Basis:  Actual flow through flow meter.     Permit #27773", "status": "CLOSED", "report_type": "FINAL", "report_date": "04/07/2003", "facility": "AIR PRODUCTS PASADENA PLANT", "location": "1423 PASADENA FWY # 225; PASADENA, TX 77506", "event_start": "02/01/2003 05:15 PM", "event_end": "02/01/2003 11:10 PM", "notification_date": "02/03/2003 11:40 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": ["405.8 POUNDS Carbon Monoxide", "135.7 POUNDS Nitrogen dioxide", "7.2 POUNDS Nitrogen oxide"]}, {"id": "15232", "summary": "TXU Generation Company LP had an 18-minute emissions event in Milam County when the electrical breaker for 6900 to the electrostatic precipitators tripped. The unit reduced load and reset the breaker. The report named the failed breaker but gave no contaminant data and no further explanation of what caused the trip or how the company would prevent a repeat.", "p": 5, "c": 6, "ca": 9, "event_type": "EMISSIONS EVENT", "duration": "0 hours, 18 minutes", "owner": "TXU GENERATION COMPANY LP", "county": "MILAM", "cause": "THE ELECTRICAL BREAKER FOR 6900 TO THE ELECTROSTATIC PRECIPITATORS TRIPPED", "actions": "REDUCED UNIT LOAD AND RESET ELECTRICAL BREAKER.", "basis": "RESET BREAKER AND RESOTRED ELECTRICAL FEED TO ELECTROSTATIC PRECIPITATORS.", "status": "CLOSED", "report_type": "INITIAL", "report_date": "02/03/2003", "facility": "SANDOW STEAM ELECTRIC STATION", "location": "FROM I35 IN ROUND ROCK DRIVE E ON US HWY 79 APPROX 35 MI TAKE FM 1766 S ABOUT 5 MI TO PLANT ENTRANCE", "event_start": "02/02/2003 09:00 AM", "event_end": "02/02/2003 09:18 AM", "notification_date": "02/03/2003 11:20 AM", "notification_method": "STEERS", "notification_jurisdictions": "", "publication_status": "VERIFIED BY A CUSTOMER", "contaminants": []}, {"id": "17081", "summary": "ConocoPhillips Company planned a 292-hour maintenance turnaround on Unit 36 in Hutchinson County to replace catalyst and clean furnace, heater, and reactor tubes. The report said the unit would be emptied to other process units, swept with hydrogen, steamed to the flare, and that visible emissions would come from the heater stack during tube decoking and furnace burn-out, but it gave no contaminant quantities. The filing also shifted the visible emissions from the furnace burn-out to a separate event and said no excess emissions were expected during restart.", "p": 8, "c": 6, "ca": 8, "event_type": "MAINTENANCE", "duration": "292 hours, 0 minutes", "owner": "CONOCOPHILLIPS COMPANY", "county": "HUTCHINSON", "cause": "Unit 36 processes light cycle oil from Units 20 and 40, desulfurizing it and converting it into diesel fuel blendstock.  The unit is due for inspection and maintenance (turnaround) to ensure safe operating conditions.  The unit will be shutdown to replace the catalyst, clean the furnace tubes, and clean the heater tubes.  There will be visible emissions from the heater stack during the burn-out.  It is expected to take approximately 72 hours to decoke the tubes.  Visible emissions will diminish as the tubes are cleaned.  All process equipment will be emptied to other process units not involved in the turnaround.  Then the equipment will be steamed to the flare to remove residual hydrocarbons.Update: 01/27/03 - The EPN for the furnace has been removed from this report which is the emissions from the scheduled shutdown of the equipment and clearing for maintenance. The NOx has been removed and NO and NO2 have been added to the emissions. The visible emissions from the furnace burn-out have been moved to event ID No. 030127SD1 as emissions from the scheduled maintenance. There is not expected to be any excess emissions from the start-up of the unit and therefore a maintenance notification for the start-up will not be submitted.Follow-up 02/24/03: The only change from the updated report submitted on 01/27/03 was the NO and NO2 emissions.", "actions": "The reactor will be swept, i.e. reactor contents are displaced, with hydrogen to remove all residual liquids from within the reactor.  The induction of hydrogen volatizes the hydrocarbon into an overhead stream.  The overhead stream is routed to the fuel system.  After all liquid is removed from the reactor, it will be steamed to flare to remove any residual hydrocarbon from the catalyst.  The steam will is sent to the flare instead of the fuel system or back into process because of the moisture content.", "basis": "The emissions associated with this event were provided by process engineering, which used process knowledge of the equipment , the process and lab analysis of the process streams.", "status": "CLOSED", "report_type": "INITIAL", "report_date": "03/11/2003", "facility": "BORGER REFINERY", "location": "APPROXIMATELY 2 MILES NE OF THE CITY OF BORGER ON STATE HWY SPUR 119 N", "event_start": "02/01/2003 10:00 PM", "event_end": "02/14/2003 02:00 AM", "notification_date": "01/15/2003 11:38 AM", "notification_method": "STEERS", "notification_jurisdictions": "REGION 01 - AMARILLOLEPC", "publication_status": "AUTOMATICALLY VERIFIED", "contaminants": []}];
+
+var weights = {p: 33, c: 33, a: 33};
+var reverseSort = false;
+
+function setPreset(wp, wc, wa, btn) {
+  lastEdited = null;  // don't redistribute — use exact preset values
+  document.getElementById('wp').value = wp;
+  document.getElementById('wc').value = wc;
+  document.getElementById('wa').value = wa;
+  document.querySelectorAll('.sort-btn').forEach(function(b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  reweight();
+}
+
+// Track which input was last edited to avoid re-entry loops
+var lastEdited = null;
+
+// Attach focus handlers to track which input the user is editing
+['wp','wc','wa'].forEach(function(id) {
+  var el = document.getElementById(id);
+  el.addEventListener('focus', function() { lastEdited = id; });
+});
+
+function reweight() {
+  var wp = parseInt(document.getElementById('wp').value) || 0;
+  var wc = parseInt(document.getElementById('wc').value) || 0;
+  var wa = parseInt(document.getElementById('wa').value) || 0;
+
+  if (wp === 0 && wc === 0 && wa === 0) { wp = wc = wa = 33; }
+
+  if (lastEdited === 'wp') {
+    var rem = 100 - wp;
+    var otherSum = wc + wa;
+    if (otherSum === 0) { wc = wa = Math.round(rem / 2); }
+    else { wc = Math.round(rem * wc / otherSum); wa = rem - wc; }
+  } else if (lastEdited === 'wc') {
+    var rem = 100 - wc;
+    var otherSum = wp + wa;
+    if (otherSum === 0) { wp = wa = Math.round(rem / 2); }
+    else { wp = Math.round(rem * wp / otherSum); wa = rem - wp; }
+  } else if (lastEdited === 'wa') {
+    var rem = 100 - wa;
+    var otherSum = wp + wc;
+    if (otherSum === 0) { wp = wc = Math.round(rem / 2); }
+    else { wp = Math.round(rem * wp / otherSum); wc = rem - wp; }
+  }
+
+  document.getElementById('wp').value = wp;
+  document.getElementById('wc').value = wc;
+  document.getElementById('wa').value = wa;
+  weights.p = wp;
+  weights.c = wc;
+  weights.a = wa;
+
+  var e = document.getElementById('sortExplain');
+  if (wp === 100) e.textContent = 'Weighted 100% by Preventable.';
+  else if (wc === 100) e.textContent = 'Weighted 100% by Vague/evasive.';
+  else if (wa === 100) e.textContent = 'Weighted 100% by No fix.';
+  else e.textContent = 'Weights: Preventable ' + wp + '% · Vague ' + wc + '% · No fix ' + wa + '%.';
+  sort('custom');
+}
+
+function toggleReverse() {
+  reverseSort = !reverseSort;
+  document.getElementById('revBtn').textContent = reverseSort ? '↓↑' : '↑↓';
+  document.getElementById('revBtn').style.background = reverseSort ? '#e94560' : '';
+  document.getElementById('revBtn').style.color = reverseSort ? '#fff' : '';
+  sort('custom');
+}
+
+function barColor(score) {
+  // 1 = good (green), 10 = bad (red)
+  var pct = (score - 1) / 9;
+  var r = Math.round(50 + pct * 181);
+  var g = Math.round(205 - pct * 136);
+  var b = Math.round(90 - pct * 21);
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function fmtGrid(label, value) {
+  if (!value) return '';
+  return '<div class="detail-label">' + esc(label) + '</div>'
+       + '<div class="detail-value">' + esc(value) + '</div>';
+}
+
+function render(sorted) {
+  var html = '';
+  for (var i = 0; i < sorted.length; i++) {
+    var d = sorted[i];
+    html += '<div class="card">';
+    html += '<div class="card-header"><div>';
+    html += '<span class="card-type type-' + d.event_type.replace(/ /g, '_') + '">'
+         + d.event_type + '</span> ';
+    html += '<span class="card-id">#' + d.id + ' | ' + esc(d.owner.substring(0,60))
+         + ' | ' + d.county + ' | ' + d.duration + '</span>';
+    html += '</div></div>';
+    html += '<div class="summary">' + esc(d.summary) + '</div>';
+    html += '<div class="bars">';
+    html += '<div class="bar-group"><div class="bar-label">Preventable? ' + d.p
+         + '/10</div><div class="bar-track"><div class="bar-fill" style="width:'
+         + (d.p * 10) + '%;background:' + barColor(d.p) + '"></div></div></div>';
+    html += '<div class="bar-group"><div class="bar-label">Vague / evasive? ' + d.c
+         + '/10</div><div class="bar-track"><div class="bar-fill" style="width:'
+         + (d.c * 10) + '%;background:' + barColor(d.c) + '"></div></div></div>';
+    html += '<div class="bar-group"><div class="bar-label">Weak / no fix? ' + d.ca
+         + '/10</div><div class="bar-track"><div class="bar-fill" style="width:'
+         + (d.ca * 10) + '%;background:' + barColor(d.ca) + '"></div></div></div>';
+    html += '</div>';
+
+    html += '<span class="detail-toggle" onclick="this.nextElementSibling'
+         + '.classList.toggle(&quot;show&quot;)">\u25bc TCEQ report details</span>';
+    html += '<div class="detail">';
+    html += '<div class="detail-grid">';
+    html += fmtGrid('Status', d.status);
+    html += fmtGrid('Report type', d.report_type);
+    html += fmtGrid('Report date', d.report_date);
+    html += fmtGrid('Operator', d.owner);
+    html += fmtGrid('Facility', d.facility);
+    html += fmtGrid('Location', d.location);
+    html += fmtGrid('County', d.county);
+    html += fmtGrid('Event type', d.event_type);
+    html += fmtGrid('Event start', d.event_start);
+    html += fmtGrid('Event end', d.event_end);
+    html += fmtGrid('Duration', d.duration);
+    html += fmtGrid('Notified', d.notification_date);
+    html += fmtGrid('Method', d.notification_method);
+    html += fmtGrid('Jurisdictions', d.notification_jurisdictions);
+    html += fmtGrid('Publication', d.publication_status);
+    html += '</div>';
+    html += '<div class="detail-section">'
+         + '<div class="detail-section-title">Cause</div>'
+         + '<div>' + esc(d.cause) + '</div></div>';
+    html += '<div class="detail-section">'
+         + '<div class="detail-section-title">Actions</div>'
+         + '<div>' + esc(d.actions) + '</div></div>';
+    html += '<div class="detail-section">'
+         + '<div class="detail-section-title">Basis</div>'
+         + '<div>' + esc(d.basis) + '</div></div>';
+    if (d.contaminants.length) {
+      html += '<div class="detail-section">'
+           + '<div class="detail-section-title">Contaminants</div>'
+           + '<div>' + d.contaminants.map(function(c){return esc(c)}).join('<br>')
+           + '</div></div>';
+    }
+    html += '</div></div>';
+  }
+  document.getElementById('cards').innerHTML = html;
+  document.getElementById('count').textContent =
+      sorted.length + ' incidents scored';
+}
+
+function weighted(d) {
+  var total = weights.p + weights.c + weights.a;
+  if (total === 0) total = 1;
+  var primary = (d.p * weights.p + d.c * weights.c + d.ca * weights.a) / total;
+  // Secondary sort: if one dimension dominates, break ties with the
+  // average of the other two so equal primary scores still have an order.
+  var secondary = 0;
+  if (weights.p === 100) secondary = (d.c + d.ca) / 2;
+  else if (weights.c === 100) secondary = (d.p + d.ca) / 2;
+  else if (weights.a === 100) secondary = (d.p + d.c) / 2;
+  return primary + secondary * 0.001;
+}
+
+function sort(by) {
+  var sorted = DATA.slice();
+  if (by === 'custom' || by === 'default') {
+    sorted.sort(function(a, b) { return weighted(b) - weighted(a); });
+  } else if (by === 'p') {
+    sorted.sort(function(a, b) { return b.p - a.p; });
+  } else if (by === 'c') {
+    sorted.sort(function(a, b) { return b.c - a.c; });
+  } else if (by === 'ca') {
+    sorted.sort(function(a, b) { return b.ca - a.ca; });
+  }
+  if (reverseSort) sorted.reverse();
+  render(sorted);
+}
+
+render(DATA);
+</script>
+</body>
+</html>
