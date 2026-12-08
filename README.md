@@ -150,7 +150,8 @@ looks roughly like:
 2. **2.py** — Merges all 279 monthly files into one dataset (102,551 rows), deduplicates, writes `output/eer_master_all.csv` and a matching `.parquet`.
 3. **3.py** — Downloads each incident's detail HTML and emission XLS from TCEQ. 8 threads, adaptive rate limiting, logs 404s so the next run skips nonexistent incidents. Output: `incident_full_data/{month}/`.
 4. **4.py** — Parses every HTML file with BeautifulSoup, geocodes addresses inline (15 threads). Caches parsed results as `.html.json` alongside each HTML so subsequent runs skip the parse. Converts XLS to `.xls.csv` on first encounter. Output: `output/incidents.jsonl`, `output/incidents.csv`, `output/incident_contaminants.csv`.
-5. **5.py** — Zips the four output files so they slide under GitHub's 100 MB file size limit. Output: `.zip` versions in `output/`.
+5. **5.py** — Summarizes `output/incident_contaminants.csv` into `CONTAMINANTS.md` (top 50). Run with `--full` for the full table.
+6. **6.py** — Zips the four output files so they slide under GitHub's 100 MB file size limit. Skips any zip newer than its source. Output: `.zip` versions in `output/`.
 
 ## Geocoding
 
@@ -184,7 +185,7 @@ actual cities.
 ## Setup
 
 ```
-pip install requests pandas beautifulsoup4 lxml tqdm python-calamine openpyxl
+pip install requests pandas beautifulsoup4 lxml tqdm python-calamine openpyxl pyyaml
 ```
 
 Set `MAPBOX_TOKEN` if you want Mapbox geocoding. The free Census
@@ -200,5 +201,6 @@ python3 1.py    # download monthly exports
 python3 2.py    # combine into master dataset
 python3 3.py    # download per-incident details
 python3 4.py    # parse HTML into structured output
-python3 5.py    # zip output files for GitHub
+python3 5.py    # generate CONTAMINANTS.md
+python3 6.py    # zip output files for GitHub
 ```
